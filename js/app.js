@@ -6,23 +6,66 @@ class UserManager {
         this.settings = JSON.parse(localStorage.getItem('mcSettings') || `{
             "apiUrl": "https://awesome.byethost11.com/auth.php"
         }`);
-        this.init();
+
+        // Ждем загрузки DOM
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => this.init());
+        } else {
+            setTimeout(() => this.init(), 100);
+        }
     }
 
     init() {
+        console.log('Initializing UserManager...');
         this.bindEvents();
         this.loadUsers();
         this.loadStats();
     }
 
     bindEvents() {
-        document.getElementById('addUser').addEventListener('click', () => this.showAddUserModal());
-        document.getElementById('searchUsers').addEventListener('input', (e) => this.searchUsers(e.target.value));
-        document.getElementById('filterStatus').addEventListener('change', (e) => this.filterUsers(e.target.value));
-        document.getElementById('settingsBtn').addEventListener('click', () => this.showSettings());
-        document.getElementById('saveSettings').addEventListener('click', () => this.saveSettings());
-        document.getElementById('importBtn').addEventListener('click', () => this.importUsers());
-        document.getElementById('exportBtn').addEventListener('click', () => this.exportUsers());
+        console.log('Binding events...');
+
+        // Проверяем существование элементов перед добавлением событий
+        const elements = {
+            addUser: document.getElementById('addUser'),
+            searchUsers: document.getElementById('searchUsers'),
+            filterStatus: document.getElementById('filterStatus'),
+            settingsBtn: document.getElementById('settingsBtn'),
+            saveSettings: document.getElementById('saveSettings'),
+            importBtn: document.getElementById('importBtn'),
+            exportBtn: document.getElementById('exportBtn')
+        };
+
+        // Добавляем события только если элементы существуют
+        if (elements.addUser) {
+            elements.addUser.addEventListener('click', () => this.showAddUserModal());
+        }
+
+        if (elements.searchUsers) {
+            elements.searchUsers.addEventListener('input', (e) => this.searchUsers(e.target.value));
+        }
+
+        if (elements.filterStatus) {
+            elements.filterStatus.addEventListener('change', (e) => this.filterUsers(e.target.value));
+        }
+
+        if (elements.settingsBtn) {
+            elements.settingsBtn.addEventListener('click', () => this.showSettings());
+        }
+
+        if (elements.saveSettings) {
+            elements.saveSettings.addEventListener('click', () => this.saveSettings());
+        }
+
+        if (elements.importBtn) {
+            elements.importBtn.addEventListener('click', () => this.importUsers());
+        }
+
+        if (elements.exportBtn) {
+            elements.exportBtn.addEventListener('click', () => this.exportUsers());
+        }
+
+        console.log('Events bound successfully');
     }
 
     async loadUsers() {
@@ -91,7 +134,7 @@ class UserManager {
                     <input type="date" id="newExpires" class="form-input">
                 </div>
                 <div class="modal-actions">
-                    <button class="btn-secondary" onclick="this.closest('.modal-overlay').remove()">${i18n.translate('button.cancel')}</button>
+                    <button class="btn-secondary" onclick="app.closeModal(this)">${i18n.translate('button.cancel')}</button>
                     <button class="btn-primary" onclick="app.addNewUser()">${i18n.translate('button.add_user')}</button>
                 </div>
             </div>
@@ -101,6 +144,10 @@ class UserManager {
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 30);
         document.getElementById('newExpires').value = tomorrow.toISOString().split('T')[0];
+    }
+
+    closeModal(element) {
+        element.closest('.modal-overlay').remove();
     }
 
     async addNewUser() {
@@ -124,7 +171,7 @@ class UserManager {
 
             if (response.success) {
                 this.showNotification(i18n.translate('notification.user_added'));
-                document.querySelector('.modal-overlay').remove();
+                this.closeModal(document.querySelector('.btn-primary'));
                 this.loadUsers();
                 this.loadStats();
             } else {
@@ -137,6 +184,10 @@ class UserManager {
 
     renderUsers() {
         const container = document.getElementById('usersList');
+        if (!container) {
+            console.error('usersList container not found');
+            return;
+        }
 
         if (this.users.length === 0) {
             container.innerHTML = `
@@ -252,7 +303,7 @@ class UserManager {
                     <textarea id="editNotes" class="form-textarea" placeholder="${i18n.translate('placeholder.notes')}">${user.notes || ''}</textarea>
                 </div>
                 <div class="modal-actions">
-                    <button class="btn-secondary" onclick="this.closest('.modal-overlay').remove()">${i18n.translate('button.cancel')}</button>
+                    <button class="btn-secondary" onclick="app.closeModal(this)">${i18n.translate('button.cancel')}</button>
                     <button class="btn-primary" onclick="app.saveUserEdit('${userId}')">${i18n.translate('button.save')}</button>
                 </div>
             </div>
@@ -280,7 +331,7 @@ class UserManager {
 
             if (response.success) {
                 this.showNotification(i18n.translate('notification.user_updated'));
-                document.querySelector('.modal-overlay').remove();
+                this.closeModal(document.querySelector('.btn-primary'));
                 this.loadUsers();
             } else {
                 this.showNotification(response.message, 'error');
@@ -390,7 +441,7 @@ class UserManager {
                     <input type="text" id="apiUrl" value="${this.settings.apiUrl}" class="form-input" placeholder="https://username.byethost11.com/auth.php">
                 </div>
                 <div class="modal-actions">
-                    <button class="btn-secondary" onclick="this.closest('.modal-overlay').remove()">${i18n.translate('button.cancel')}</button>
+                    <button class="btn-secondary" onclick="app.closeModal(this)">${i18n.translate('button.cancel')}</button>
                     <button class="btn-primary" onclick="app.saveSettings()">${i18n.translate('button.save')}</button>
                 </div>
             </div>
@@ -402,7 +453,7 @@ class UserManager {
         this.settings.apiUrl = document.getElementById('apiUrl').value;
         localStorage.setItem('mcSettings', JSON.stringify(this.settings));
         this.showNotification(i18n.translate('notification.settings_saved'));
-        document.querySelector('.modal-overlay').remove();
+        this.closeModal(document.querySelector('.btn-primary'));
     }
 
     async apiCall(action, data = {}) {
@@ -489,9 +540,12 @@ class UserManager {
     }
 }
 
+// Глобальная переменная
 let app;
 
+// Инициализация когда DOM готов
 document.addEventListener('DOMContentLoaded', () => {
+    console.log('DOM loaded, initializing app...');
     window.app = new UserManager();
     app = window.app;
 });
